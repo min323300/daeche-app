@@ -8,14 +8,14 @@ self.APP_CONFIG = {
 
   // ④단계: Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹) → SDK 설정의 firebaseConfig
   FIREBASE: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
+    apiKey: 'AIzaSyBzLO2BeJoytJ_e2vk6BH-ZL3qlF83YBpc',
+    authDomain: 'daeche-app.firebaseapp.com',
+    projectId: 'daeche-app',
+    storageBucket: 'daeche-app.firebasestorage.app',
+    messagingSenderId: '58496900766',
+    appId: '1:58496900766:web:6701025154142c92b0e58f'
   },
 
   // ④단계: Firebase 콘솔 → 클라우드 메시징 → 웹 푸시 인증서 → 키 쌍
-  VAPID_KEY: ''
+  VAPID_KEY: 'BEWutD6uS4PSGiJLGluFv5pmwjbe5ujGs75AYuDkg5zpYHbu3bZA3MuB9AwIDNjMAq43CdsdXenwJgjxrkOMgNY'
 };
