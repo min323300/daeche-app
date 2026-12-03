@@ -214,12 +214,19 @@ async function renderAuth(mode) {
       : `<div class="notice-box">처음 가입하는 분이 <b>관리자</b>가 됩니다.</div>`}
     <form id="auth-form" class="card form">
       ${mode === 'join' ? `<label>이름<input class="input" name="name" autocomplete="name" required></label>` : ''}
-      <label>휴대폰 번호<input class="input" name="phone" type="tel" inputmode="tel" autocomplete="${mode === 'join' ? 'off' : 'username'}" placeholder="010-0000-0000" required></label>
-      <label>비밀번호 (숫자 4~6자리)<input class="input" name="pin" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" autocomplete="${mode === 'join' ? 'new-password' : 'current-password'}" required></label>
+      <label>휴대폰 번호<input class="input" name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="010-0000-0000" required></label>
+      <label>비밀번호 (숫자 4~6자리)<input class="input" name="pin" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" autocomplete="new-password" required></label>
       ${mode === 'join' && info.hasMembers ? `<label>초대코드<input class="input" name="inviteCode" inputmode="numeric" placeholder="관리자에게 받은 코드" required></label>` : ''}
       <button class="btn btn-primary btn-lg" type="submit">${mode === 'join' ? '가입 신청' : '로그인'}</button>
     </form>
   </div>`;
+  // 크롬이 다른 사이트의 저장된 아이디/비밀번호를 채워 넣으면 지웁니다.
+  const clearAutofill = () => {
+    const f = $('#auth-form'); if (!f) return;
+    if (f.phone.value && !/^[0-9\-\s]+$/.test(f.phone.value)) { f.phone.value = ''; f.pin.value = ''; }
+    if (f.pin.value && !/^[0-9]{0,6}$/.test(f.pin.value)) f.pin.value = '';
+  };
+  [100, 500, 1200].forEach(ms => setTimeout(clearAutofill, ms));
   $('#auth-form').addEventListener('submit', async e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
