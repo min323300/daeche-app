@@ -279,7 +279,8 @@ function viewHome() {
       <a href="#/settle" class="tile"><span>💰</span>정산 내역</a>
       <a href="#/members" class="tile"><span>👥</span>회원 목록</a>
     </div>
-    ${isAdmin() ? `<a class="btn btn-dark btn-block" href="#/admin">⚙️ 관리자 페이지</a>` : ''}
+    ${installBtnHtml()}
+    ${isAdmin() ? `<a class="btn btn-dark btn-block mt" href="#/admin">⚙️ 관리자 페이지</a>` : ''}
   ` });
 }
 
@@ -784,10 +785,38 @@ function viewMe() {
       ${ps.can || ps.ok ? `<button class="btn btn-primary btn-block" data-act="push-on">${ps.ok ? '알림 다시 연결' : '알림 켜기'}</button>` : ''}
       <button class="btn btn-ghost btn-block mt" data-act="push-test">테스트 알림 보내기</button>
     </div>
-    ${!isStandalone() && !isIOS() ? `<div class="card small">📲 크롬 메뉴(⋮) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르면 앱처럼 쓸 수 있어요.</div>` : ''}
+    ${installBtnHtml()}
     <button class="btn btn-ghost btn-block" data-act="pin-change">비밀번호 변경</button>
     ${isAdmin() ? `<a class="btn btn-dark btn-block mt" href="#/admin">⚙️ 관리자 페이지</a>` : ''}
     <button class="btn btn-ghost-red btn-block mt" data-act="logout">로그아웃</button>` });
+}
+
+// ------------------------------------------------------------------ 홈 화면 설치 (바로가기)
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('#install-btn'); if (b) b.classList.remove('hide'); });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('홈 화면에 설치됐어요 👍'); const b = $('#install-btn'); if (b) b.remove(); });
+function installBtnHtml() {
+  if (isStandalone()) return '';
+  return `<button id="install-btn" class="btn btn-install btn-block" data-act="install">📲 휴대폰 홈 화면에 앱 아이콘 만들기</button>`;
+}
+async function doInstall() {
+  if (installEvt) {
+    installEvt.prompt();
+    const r = await installEvt.userChoice.catch(() => null);
+    if (r && r.outcome === 'accepted') toast('설치 중이에요. 홈 화면을 확인해 주세요.');
+    installEvt = null;
+    return;
+  }
+  const ios = isIOS();
+  const samsung = /SamsungBrowser/i.test(navigator.userAgent);
+  const inapp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line/i.test(navigator.userAgent);
+  let guide;
+  if (inapp) guide = `<p>카카오톡·네이버 안에서 연 화면이라 바로 설치가 안 돼요.</p><ol><li>오른쪽 위(또는 아래) <b>⋮ / 공유</b> 버튼</li><li><b>다른 브라우저로 열기</b> → ${ios ? '사파리' : '크롬'} 선택</li><li>열린 화면에서 이 버튼을 다시 누르세요</li></ol>`;
+  else if (ios) guide = `<ol><li>아래쪽 가운데 <b>공유 버튼(□↑)</b>을 누르세요<br><small class="muted">사파리에서만 됩니다</small></li><li>목록을 내려 <b>홈 화면에 추가</b>를 누르세요</li><li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 <b>대체근무</b> 아이콘이 생겨요</li></ol>`;
+  else if (samsung) guide = `<ol><li>아래쪽 <b>≡ 메뉴</b>를 누르세요</li><li><b>현재 페이지 추가 → 홈 화면</b>을 누르세요</li></ol>`;
+  else guide = `<ol><li>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 누르세요</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요</li><li><b>설치</b>를 누르면 홈 화면에 <b>대체근무</b> 아이콘이 생겨요</li></ol>`;
+  const m = modal(`<div class="modal-body"><h3>📲 홈 화면에 앱 아이콘 만들기</h3><div class="guide">${guide}</div><p class="hint">아이콘으로 열면 주소창 없이 앱처럼 열리고, 휴대폰 알림도 받을 수 있어요.</p><button class="btn btn-primary btn-block" data-x="c">확인</button></div>`);
+  $('[data-x=c]', m).onclick = closeModal;
 }
 
 let fbMessaging = null;
@@ -920,6 +949,7 @@ const ACT = {
     $('[data-x=c]', m).onclick = closeModal;
     $('#amt').addEventListener('submit', async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); v.id = r.id; try { await run(() => api('request.setAmounts', v), '금액을 바꿨습니다.'); closeModal(); await refresh(); route(); } catch (err) {} });
   },
+  install: () => doInstall(),
   'note-del': async el => { if (!await ask('이 근무 메모를 삭제할까요?', '삭제', true)) return; try { await run(() => api('note.delete', { id: el.dataset.id }), '삭제했습니다.'); route(); } catch (e) {} },
   'rec-del': async el => { if (!await ask('이 수정 기록을 삭제할까요?', '삭제', true)) return; try { await run(() => api('record.delete', { id: el.dataset.id }), '삭제했습니다.'); route(); } catch (e) {} },
   'ph-del': el => { S.rec[el.dataset.k].splice(Number(el.dataset.i), 1); drawPhotos(); },
