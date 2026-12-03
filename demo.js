@@ -39,7 +39,7 @@ window.DemoBackend = (function () {
   }
   function load() {
     if (mem) return mem;
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.Members) { mem = s; return mem; } } catch (e) {}
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.Members) { for (const t in CORE_TABLES) s[t] = s[t] || []; mem = s; return mem; } } catch (e) {}
     mem = seed(); save(); return mem;
   }
   function save() {

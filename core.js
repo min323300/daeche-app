@@ -13,6 +13,7 @@ var CORE_TABLES = {
   Requests: ['id', 'requesterId', 'type', 'mode', 'designatedId', 'date', 'start', 'end', 'farmId', 'farmName', 'zonecode', 'roadAddr', 'jibunAddr', 'detail', 'ownerPhone', 'memo', 'status', 'workerId', 'createdAt', 'confirmedAt', 'doneAt', 'cancelledAt', 'cancelReason', 'payAmount', 'feeAmount', 'sentAt', 'receivedAt'],
   Applicants: ['id', 'requestId', 'memberId', 'status', 'createdAt'],
   Records: ['id', 'requestId', 'recorderId', 'farmId', 'farmName', 'animalType', 'animalId', 'semen', 'datetime', 'round', 'heat', 'memo', 'photos', 'createdAt', 'updatedAt'],
+  WorkNotes: ['id', 'requestId', 'authorId', 'body', 'photos', 'createdAt', 'updatedAt'],
   Notifications: ['id', 'memberId', 'title', 'body', 'link', 'read', 'createdAt'],
   Notices: ['id', 'authorId', 'title', 'body', 'createdAt'],
   Audit: ['id', 'actorId', 'action', 'target', 'detail', 'createdAt'],
@@ -471,6 +472,56 @@ CORE_ACTIONS['records.list'] = function (C, me, p) {
     return coreCanSeeRecord(C, me, rec, reqs[rec.requestId]);
   }).map(function (rec) { rec.photos = coreJson(rec.photos, []); return rec; })
     .sort(function (a, b) { return String(b.datetime).localeCompare(String(a.datetime)); });
+};
+
+// --- 근무 메모 (글 + 사진) ---------------------------------------------
+function coreNoteReq(C, me, requestId) {
+  var req = C.must('Requests', requestId, '근무');
+  if (req.status !== 'confirmed' && req.status !== 'done') throw new Error('확정된 근무에만 메모를 남길 수 있습니다.');
+  if (me.id !== req.workerId && me.id !== req.requesterId && !C.isAdmin(me)) throw new Error('이 근무의 근무자나 요청자만 볼 수 있습니다.');
+  return req;
+}
+
+CORE_ACTIONS['note.save'] = function (C, me, p) {
+  var x = p.note || {};
+  var req = coreNoteReq(C, me, x.requestId);
+  var body = String(x.body || '').trim();
+  var keep = (p.keepPhotos || []).slice(0, 6);
+  var add = (p.newPhotos || []).slice(0, Math.max(0, 6 - keep.length));
+  if (!body && !keep.length && !add.length) throw new Error('메모나 사진을 넣어 주세요.');
+  var photos = keep.slice();
+  add.forEach(function (dataUrl) {
+    photos.push(C.hooks.saveImage(dataUrl, req.date + '_메모_' + (photos.length + 1) + '.jpg'));
+  });
+  var id = x.id;
+  if (id) {
+    var old = C.must('WorkNotes', id, '메모');
+    if (old.authorId !== me.id && !C.isAdmin(me)) throw new Error('작성한 사람이나 관리자만 고칠 수 있습니다.');
+    C.db.update('WorkNotes', 'id', id, { body: body, photos: JSON.stringify(photos), updatedAt: C.now() });
+    if (old.authorId !== me.id) C.audit(me, '근무 메모 정정', id, C.reqSummary(req));
+  } else {
+    id = C.id('W');
+    C.db.insert('WorkNotes', { id: id, requestId: req.id, authorId: me.id, body: body, photos: JSON.stringify(photos), createdAt: C.now(), updatedAt: '' });
+  }
+  C.notify([req.requesterId, req.workerId].filter(function (m) { return m && m !== me.id; }),
+    '📝 근무 메모 ' + (x.id ? '수정' : '도착'),
+    req.farmName + ' · ' + me.name + ': ' + (body ? body.slice(0, 40) : '사진 ' + photos.length + '장'), '#/req/' + req.id);
+  var n = C.find('WorkNotes', id); n.photos = coreJson(n.photos, []); return n;
+};
+
+CORE_ACTIONS['note.delete'] = function (C, me, p) {
+  var n = C.must('WorkNotes', p.id, '메모');
+  if (n.authorId !== me.id && !C.isAdmin(me)) throw new Error('작성한 사람이나 관리자만 삭제할 수 있습니다.');
+  C.db.remove('WorkNotes', 'id', n.id);
+  if (n.authorId !== me.id) C.audit(me, '근무 메모 삭제', n.id, '');
+  return { done: true };
+};
+
+CORE_ACTIONS['notes.list'] = function (C, me, p) {
+  coreNoteReq(C, me, p.requestId);
+  return C.db.all('WorkNotes').filter(function (n) { return n.requestId === p.requestId; })
+    .map(function (n) { n.photos = coreJson(n.photos, []); return n; })
+    .sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
 };
 
 // --- 알림 -----------------------------------------------------------

@@ -130,3 +130,5 @@ details.card summary{font-weight:700;cursor:pointer}
 @keyframes sp{to{transform:rotate(360deg)}}
 .demo-bar{background:#2d3748;color:#fff;font-size:13px;padding:7px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .demo-bar select,.demo-bar button{font-size:13px;border-radius:8px;border:0;padding:4px 6px}
+.note-body{white-space:pre-wrap;font-size:15px}
+#quick label{cursor:pointer}

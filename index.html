@@ -11,17 +11,17 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="app"><div class="loading"><div class="spin"></div></div></div>
-<script src="config.js?v=3"></script>
+<script src="config.js?v=4"></script>
 <script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js" async></script>
 <script>
 (function () {
   var demo = !(self.APP_CONFIG && self.APP_CONFIG.API_URL);
   var list = demo ? ['core.js', 'demo.js', 'app.js'] : ['app.js'];
-  function next() { var s = list.shift(); if (!s) return; var e = document.createElement('script'); e.src = s + '?v=3'; e.onload = next; document.body.appendChild(e); }
+  function next() { var s = list.shift(); if (!s) return; var e = document.createElement('script'); e.src = s + '?v=4'; e.onload = next; document.body.appendChild(e); }
   next();
 })();
 </script>

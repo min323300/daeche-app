@@ -191,6 +191,7 @@ async function route() {
     if (v === 'req') return viewReq(parts[1]);
     if (v === 'list') return viewList();
     if (v === 'rec') return viewRecForm(parts[1], parts[2]);
+    if (v === 'note') return viewNoteForm(parts[1], parts[2]);
     if (v === 'notifications') return viewNoti();
     if (v === 'settle') return viewSettle();
     if (v === 'members') return viewMembers();
@@ -456,9 +457,9 @@ async function viewReq(id) {
   const applied = apps.filter(a => a.status === 'applied');
   const myA = myApp(r);
   const involved = mine || worker || admin;
-  let records = [];
+  let records = [], notes = [];
   if ((r.status === 'confirmed' || r.status === 'done') && involved) {
-    try { records = await api('records.list', { requestId: r.id }); } catch (e) {}
+    [records, notes] = await Promise.all([api('records.list', { requestId: r.id }).catch(() => []), api('notes.list', { requestId: r.id }).catch(() => [])]);
   }
   const reqer = member(r.requesterId) || {}, wk = member(r.workerId) || {};
   let action = '';
@@ -499,6 +500,9 @@ async function viewReq(id) {
       ${r.status === 'done' && r.sentAt && !r.receivedAt && (mine || admin) ? `<button class="btn btn-green btn-block mt" data-act="received" data-id="${r.id}">입금 확인했어요${!mine ? ' (관리자)' : ''}</button>` : ''}
     </div>`;
     if (involved) {
+      action += `<div class="card"><div class="card-h">📝 근무 메모 (${notes.length}건)</div>
+        ${notes.map(noteCard).join('') || '<p class="muted">농장 상황, 전달사항, 특이사항을 사진과 함께 남겨 주세요.</p>'}
+        <a class="btn btn-ghost btn-block mt" href="#/note/${r.id}">＋ 근무 메모 남기기</a></div>`;
       action += `<div class="card"><div class="card-h">🐄 인공수정 기록 (${records.length}건)</div>
         ${records.map(recCard).join('') || '<p class="muted">아직 기록이 없습니다.</p>'}
         <a class="btn btn-primary btn-block mt" href="#/rec/${r.id}">＋ 수정 기록 추가</a></div>`;
@@ -521,6 +525,60 @@ async function viewReq(id) {
       <div class="kv mt"><span>요청자</span><b>${esc(reqer.name || '')}</b><span class="muted small">${ago(r.createdAt)}</span></div>
     </div>
     ${action}` });
+}
+
+function noteCard(n) {
+  const photos = Array.isArray(n.photos) ? n.photos : [];
+  const canEdit = n.authorId === me().id || isAdmin();
+  return `<div class="rec">
+    ${n.body ? `<div class="note-body">${esc(n.body)}</div>` : ''}
+    ${photos.length ? `<div class="thumbs">${photos.map(p => `<img src="${esc(p.url)}" loading="lazy" data-act="photo" data-src="${esc(p.url)}" alt="사진">`).join('')}</div>` : ''}
+    <div class="rec-f"><span class="muted small">${esc(mname(n.authorId))} · ${ago(n.createdAt)}${n.updatedAt ? ' (수정됨)' : ''}</span>${canEdit ? `<a class="link-btn" href="#/note/${n.requestId}/${n.id}">수정</a><button class="link-btn red" data-act="note-del" data-id="${n.id}">삭제</button>` : ''}</div>
+  </div>`;
+}
+
+async function viewNoteForm(reqId, noteId) {
+  const r = reqById(reqId);
+  if (!r) { location.hash = '#/'; return; }
+  let x = null;
+  if (noteId) { try { x = (await api('notes.list', { requestId: reqId })).find(n => n.id === noteId); } catch (e) {} }
+  S.rec = { keep: x ? (x.photos || []).slice() : [], add: [] };
+  page({ title: x ? '근무 메모 수정' : '근무 메모', back: true, tab: 'list', body: `
+  <div class="card small muted">📍 ${esc(r.farmName)} · ${dLabel(r.date)}</div>
+  <form id="note-form" class="form">
+    <div class="card">
+      <label>메모<textarea class="input" name="body" rows="6" placeholder="예: 3번 축사 물그릇 고장 → 농장주께 전달함. 내일 사료 들어온다고 함.">${esc(x ? x.body : '')}</textarea></label>
+      <div class="chips-sel mt" id="quick">${['농장주 전달사항', '시설 고장', '사료·약품', '이상 개체', '특이사항 없음'].map(t => `<label data-q="${t}">＋ ${t}</label>`).join('')}</div>
+    </div>
+    <div class="card"><div class="card-h">📷 사진 (최대 6장)</div>
+      <div class="photo-grid" id="photo-grid"></div>
+      <label class="btn btn-ghost btn-block"><input type="file" accept="image/*" multiple id="photo-in" hidden>📷 촬영 / 앨범에서 선택</label>
+    </div>
+    <button class="btn btn-primary btn-lg btn-block" type="submit">${x ? '수정 저장' : '메모 저장'}</button>
+  </form>` });
+  const form = $('#note-form');
+  drawPhotos();
+  $('#quick').addEventListener('click', e => {
+    const q = e.target.closest('[data-q]'); if (!q) return;
+    e.preventDefault();
+    const ta = form.body; ta.value = (ta.value ? ta.value.replace(/\s*$/, '') + '\n' : '') + '[' + q.dataset.q + '] '; ta.focus();
+  });
+  $('#photo-in').addEventListener('change', async e => {
+    for (const file of Array.from(e.target.files || [])) {
+      if (S.rec.keep.length + S.rec.add.length >= 6) { toast('사진은 최대 6장입니다.'); break; }
+      try { S.rec.add.push(await compress(file)); } catch (err) { toast('사진을 읽지 못했습니다.'); }
+    }
+    e.target.value = ''; drawPhotos();
+  });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const note = { requestId: r.id, body: form.body.value };
+    if (x) note.id = x.id;
+    try {
+      await run(() => api('note.save', { note, keepPhotos: S.rec.keep, newPhotos: S.rec.add }), '메모를 저장했습니다.');
+      location.hash = '#/req/' + r.id;
+    } catch (err) {}
+  });
 }
 
 function recCard(x) {
@@ -862,6 +920,7 @@ const ACT = {
     $('[data-x=c]', m).onclick = closeModal;
     $('#amt').addEventListener('submit', async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); v.id = r.id; try { await run(() => api('request.setAmounts', v), '금액을 바꿨습니다.'); closeModal(); await refresh(); route(); } catch (err) {} });
   },
+  'note-del': async el => { if (!await ask('이 근무 메모를 삭제할까요?', '삭제', true)) return; try { await run(() => api('note.delete', { id: el.dataset.id }), '삭제했습니다.'); route(); } catch (e) {} },
   'rec-del': async el => { if (!await ask('이 수정 기록을 삭제할까요?', '삭제', true)) return; try { await run(() => api('record.delete', { id: el.dataset.id }), '삭제했습니다.'); route(); } catch (e) {} },
   'ph-del': el => { S.rec[el.dataset.k].splice(Number(el.dataset.i), 1); drawPhotos(); },
   photo: el => modal(`<img class="photo-full" src="${esc(el.dataset.src)}" alt=""><div class="modal-body"><button class="btn btn-ghost btn-block" data-x="c">닫기</button></div>`).querySelector('[data-x]').onclick = closeModal,
