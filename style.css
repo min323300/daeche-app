@@ -133,3 +133,5 @@ details.card summary{font-weight:700;cursor:pointer}
 .note-body{white-space:pre-wrap;font-size:15px}
 #quick label{cursor:pointer}
 .btn-install{background:var(--green);color:#fff;margin-top:4px}
+.memo-cta{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#1a5fd0,#2f80ed);color:#fff;border-radius:var(--r);padding:15px 16px;margin:10px 0;box-shadow:0 2px 8px rgba(26,95,208,.25)}
+.memo-cta span{font-size:30px}.memo-cta div{flex:1}.memo-cta b{display:block;font-size:17px}.memo-cta small{opacity:.9;font-size:13px}.memo-cta i{font-style:normal;font-size:26px}

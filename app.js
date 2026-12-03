@@ -192,6 +192,7 @@ async function route() {
     if (v === 'list') return viewList();
     if (v === 'rec') return viewRecForm(parts[1], parts[2]);
     if (v === 'note') return viewNoteForm(parts[1], parts[2]);
+    if (v === 'notes') return viewNotesHome();
     if (v === 'notifications') return viewNoti();
     if (v === 'settle') return viewSettle();
     if (v === 'members') return viewMembers();
@@ -271,6 +272,7 @@ function viewHome() {
     ${notice ? `<div class="notice-box">📢 <b>${esc(notice.title)}</b> ${esc(notice.body)}</div>` : ''}
     ${alerts.join('')}
     ${myWork.length ? `<div class="card card-blue"><div class="card-h">다가오는 내 대체근무</div>${myWork.slice(0, 3).map(r => `<a class="mini" href="#/req/${r.id}"><b>${dShort(r.date)}</b> ${r.start}~${r.end} · ${esc(r.farmName)} <span class="muted">(${esc(mname(r.requesterId))}님 대신)</span></a>`).join('')}</div>` : ''}
+    <a href="#/notes" class="memo-cta"><span>📝</span><div><b>근무 메모 남기기</b><small>${myWorksForNote().filter(r => r.date === t).length ? '오늘 근무 ' + myWorksForNote().filter(r => r.date === t).length + '건 · ' : ''}글 + 사진으로 농장 상황 기록</small></div><i>›</i></a>
     <div class="tiles">
       <a href="#/cal" class="tile"><span>📅</span>달력 보기<small>(2개월)</small></a>
       <a href="#/new" class="tile"><span class="plus">✚</span>대체 근무 요청<small>(쉬는 날 등록)</small></a>
@@ -526,6 +528,26 @@ async function viewReq(id) {
       <div class="kv mt"><span>요청자</span><b>${esc(reqer.name || '')}</b><span class="muted small">${ago(r.createdAt)}</span></div>
     </div>
     ${action}` });
+}
+
+function myWorksForNote() {
+  const id = me().id;
+  return S.d.requests.filter(r => (r.status === 'confirmed' || r.status === 'done') && (r.workerId === id || r.requesterId === id));
+}
+function viewNotesHome() {
+  const t = today();
+  const list = myWorksForNote();
+  const todays = list.filter(r => r.date === t);
+  const upcoming = list.filter(r => r.date > t).sort((a, b) => a.date.localeCompare(b.date));
+  const past = list.filter(r => r.date < t).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
+  const row = r => `<div class="item"><div class="item-l"><b>${dShort(r.date)}</b><small>${r.start}~${r.end}</small></div>
+    <div class="item-m"><div>${esc(r.farmName)}</div><small class="muted">${r.workerId === me().id ? esc(mname(r.requesterId)) + '님 대신 근무' : esc(mname(r.workerId)) + '님이 근무'}</small></div>
+    <div class="item-r"><a class="btn btn-primary btn-sm" href="#/note/${r.id}">메모 쓰기</a></div></div>`;
+  const sec = (title, arr) => arr.length ? `<div class="card-h mt">${title}</div>${arr.map(row).join('')}` : '';
+  page({ title: '근무 메모', back: true, tab: 'home', body: `
+    <p class="hint">메모를 남길 근무를 고르세요. 확정된 근무만 보여요. 저장한 메모는 근무 상세 화면에서 볼 수 있어요.</p>
+    ${sec('📍 오늘 근무', todays)}${sec('다가오는 근무', upcoming)}${sec('지난 근무', past)}
+    ${list.length ? '' : '<div class="card center muted pad">아직 확정된 근무가 없어요.<br>대체 근무가 확정되면 여기에서 메모를 남길 수 있어요.</div>'}` });
 }
 
 function noteCard(n) {
